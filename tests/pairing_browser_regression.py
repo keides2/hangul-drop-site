@@ -117,6 +117,36 @@ with sync_playwright() as pw:
             page.evaluate('window.__pairTest.demonstrateMultiBonus()')
             assert '他1文字成立' in page.locator('#word-gloss').inner_text()
             assert '2文字合計 BONUS +400' in page.locator('#word-bonus').inner_text()
+
+            # Muse case A: the batchim is ALREADY on the board.
+            # ㅜ's lower stroke occupies the empty center in ㅂ's top row,
+            # while ㅁ is above it: this should compose 뭅 (+300 at level 1).
+            page.locator('#restart').click()
+            page.evaluate("window.__pairTest.place('ㅂ',5,16)")
+            page.evaluate("window.__pairTest.place('ㅜ',5,15)")
+            assert page.evaluate('window.__pairTest.snapshot().score') == 0
+            page.evaluate("window.__pairTest.place('ㅁ',5,12)")
+            info = page.evaluate('window.__pairTest.snapshot()')
+            assert info['score'] == 300 and info['state'] == 'clearing', info
+            assert page.locator('#word-title').inner_text() == '뭅'
+            assert '3字母同時完成' in page.locator('#word-gloss').inner_text()
+            page.wait_for_timeout(2400)
+
+            # Muse case B: vertical ㅓ below ㅇ must NOT produce 어.
+            page.locator('#restart').click()
+            page.evaluate("window.__pairTest.place('ㅇ',5,12)")
+            page.evaluate("window.__pairTest.place('ㅓ',5,15)")
+            info = page.evaluate('window.__pairTest.snapshot()')
+            assert info['score'] == 0 and not info['pending'], info
+
+            # Muse case C: ㅓ at right with a one-row offset must compose 거.
+            # No extra ㅡ is present, so it cannot form an unrelated syllable.
+            page.locator('#restart').click()
+            page.evaluate("window.__pairTest.place('ㄱ',5,12)")
+            page.evaluate("window.__pairTest.place('ㅓ',8,13)")
+            info = page.evaluate('window.__pairTest.snapshot()')
+            assert info['score'] == 100 and len(info['pending']) == 1, info
+            assert page.locator('#word-title').inner_text() == '거'
         assert errors == [], errors
         assert page.evaluate('window.securityViolations') == []
         print('PASS',width,height,'real game notch and waiting-period regression')
