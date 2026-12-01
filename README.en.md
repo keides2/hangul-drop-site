@@ -48,6 +48,8 @@ A two-jamo syllable stays on the board for **two more block landings**. Add a ba
 - Clear a horizontal row by filling at least **13 of 16 cells**. Pieces may fall again and trigger combinations.
 - Use **NEXT Skip** up to three times per game to replace the upcoming jamo.
 
+**Understanding the score:** The +100 / +200 bonuses above apply at **LEVEL 1**. Each six cleared rows increases your level by one, and syllable bonuses are multiplied by the level when earned. At **LEVEL 2**, a two-jamo syllable earns **+200**, followed by **+400** if you add a batchim (total **+600** if both occur at level 2). Forming all three jamo at once earns +300 at level 1 or +600 at level 2. When multiple syllables form simultaneously, the on-screen bonus shows their **combined total**. Hard-drop and row-clear points are added separately.
+
 **Controls:** On mobile, use the on-screen controls or swipe the board. On a keyboard, use arrow keys, Space (hard drop), `S` (skip NEXT) and `P` (pause). `♪` toggles sound effects, while `🔊` toggles Korean speech.
 
 ## A note about learning Hangul
