@@ -22,10 +22,15 @@ hook = """
       lock();
     },
     snapshot(){
-      return {state,score,lockCount,
+      return {state,score,lockCount,level,
         pending:[...pendingPairs.values()].map(p=>({...p})),
         ids:board.flat().filter(Boolean).map(c=>c.id),
         hint:el('word-hint').textContent};
+    },
+    setLevel(n){level=n;updateStats();},
+    demonstrateMultiBonus(){
+      announceSyllable([{ch:'갈',kind:'batchim',alreadyPaid:false,bonus:300},
+                        {ch:'가',kind:'pair',bonus:100}],400);
     }
   };
 """
@@ -73,6 +78,8 @@ with sync_playwright() as pw:
             assert info['state'] == 'clearing' and info['score'] == 300, info
             assert len(info['pending']) == 0
             assert page.locator('#word-title').inner_text() == '덕'
+            assert 'パッチム追加' in page.locator('#word-gloss').inner_text()
+            assert 'BONUS +200' in page.locator('#word-bonus').inner_text()
             page.wait_for_timeout(2400)
             page.locator('#restart').click()
             page.evaluate("window.__pairTest.place('ㄷ',5,16)")
@@ -87,6 +94,29 @@ with sync_playwright() as pw:
             info = page.evaluate('window.__pairTest.snapshot()')
             assert info['state'] in ('playing','settling'), info
             assert not set(info['ids']).intersection({1,2}), info
+
+            # Level 2: the already-paid pair was +200, so batchim is
+            # +400 additional points, not a scoring error.
+            page.locator('#restart').click()
+            page.evaluate('window.__pairTest.setLevel(2)')
+            page.evaluate("window.__pairTest.place('ㄷ',5,16)")
+            page.evaluate("window.__pairTest.place('ㅓ',7,16)")
+            info = page.evaluate('window.__pairTest.snapshot()')
+            assert info['score'] == 200 and info['level'] == 2, info
+            page.evaluate("window.__pairTest.place('ㄱ',6,19)")
+            info = page.evaluate('window.__pairTest.snapshot()')
+            assert info['score'] == 600 and info['state'] == 'clearing', info
+            assert 'パッチム追加' in page.locator('#word-gloss').inner_text()
+            assert 'LV2' in page.locator('#word-gloss').inner_text()
+            assert '+400' in page.locator('#word-bonus').inner_text()
+            page.wait_for_timeout(2400)
+
+            # Multiple independent syllables in one scoring pass display
+            # the aggregated bonus instead of attributing it to one word.
+            page.locator('#restart').click()
+            page.evaluate('window.__pairTest.demonstrateMultiBonus()')
+            assert '他1文字成立' in page.locator('#word-gloss').inner_text()
+            assert '2文字合計 BONUS +400' in page.locator('#word-bonus').inner_text()
         assert errors == [], errors
         assert page.evaluate('window.securityViolations') == []
         print('PASS',width,height,'real game notch and waiting-period regression')
