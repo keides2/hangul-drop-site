@@ -1,7 +1,7 @@
 # ハングルドロップ公開サイト：セキュリティ自己監査結果
 
 **実施日：2026年11月25日** ／ 対象：[`keides2/hangul-drop-site`](https://github.com/keides2/hangul-drop-site)（公開用 `main`）  
-**現行ゲーム本体のGit blob SHA：** `8c520d9cf917f424d57ced4aee3e0aaeb0350ab6`（CSP初版：`3e938f0408bac927baa3ea5ecfb03955f6ba1ac4`）
+**現行ゲーム本体のGit blob SHA：** `ea1acdefc45dd3a7f6820b5ee7dbda027d641e51`（2026-12-02、先行版：`8c520d9cf917f424d57ced4aee3e0aaeb0350ab6`）
 
 **総合判断：自己監査では対象パターンに重大な異常は検出されませんでした。CSP導入後のZAP再診断では12種類の警告が残っています（導入前は13種類）。** 「安全認証済み」「脆弱性ゼロ」ではありません。**[独立した検査エンジンの実行結果・警告詳細](INDEPENDENT_SECURITY_CHECKS.md)** を併せて確認してください。
 
@@ -51,7 +51,8 @@ Chromium + Playwrightを使い、公開版と同じ内容の `index.html` をロ
 5. **GitHubのシークレットスキャン警告一覧やリポジトリ設定は未照会。** 管理画面での確認を推奨します。
 6. CSP適用後のZAP再検査は**FAIL 0 / WARN 12種類 / PASS 56**（導入前はFAIL 0 / WARN 13種類 / PASS 55）です（[原本リンク・内容の解説](INDEPENDENT_SECURITY_CHECKS.md)）。CodeQLの実行は成功し、HTML 1件の解析もログで確認しましたが、CodeQLの警告件数は未確認です。
 7. **字母の空き部分への配置を認識する変更**ではCSPハッシュも再計算済みです。ブラウザーの組字・パッチム保持・消去試験と10種類の位置判定テストを追加しました。新しい公開HTMLのZAP再検査も **PASS 56 / WARN 12種類 / FAIL 0**（[実行原本](https://github.com/keides2/hangul-drop-site/actions/runs/45569372823)）です。
-8. 検査結果は**この版・この時点**のものです。更新後は再実行してください。
+8. **2026年12月2日の字母判定修正**：先置きしたパッチム（例：下から `ㅂ→ㅜ→ㅁ`）が、字母の空き部分に1マス入り込んでも占有セルが重ならない場合は `뭅` として成立します。`ㅇ` の真下の `ㅓ` は規則どおり不成立、`ㄱ` の右で1マスずれた `ㅓ` は `거` として成立することを確認しました。[位置判定・実ブラウザー・CSPの検証実行](https://github.com/keides2/hangul-drop-site/actions/runs/46766456415) はすべて成功。[ZAP再検査](https://github.com/keides2/hangul-drop-site/actions/runs/46766372455) は **PASS 56 / WARN 12種類 / FAIL 0**。警告は未解決であり安全性を保証するものではありません。
+9. 検査結果は**この版・この時点**のものです。更新後は再実行してください。
 
 ## 再現手順・継続チェック
 
