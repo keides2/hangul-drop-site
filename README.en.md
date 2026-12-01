@@ -56,6 +56,10 @@ A two-jamo syllable stays on the board for **two more block landings**. Add a ba
 
 Vertical vowels must appear on the right of the initial consonant, horizontal vowels below it, and a final consonant below the syllable. The game tolerates small alignment errors for playability: it is **not a definitive reference for Korean orthography or syllable composition**.
 
+**You may place batchim first.** For example, stacking `ㅂ` (bottom), `ㅜ` (middle), and `ㅁ` (top) can form **뭅** if their occupied cells do not collide. The downward stroke of `ㅜ` can fit into a one-cell empty notch in `ㅂ`. Batchim **does not** have to land after the initial two-jamo syllable is detected.
+
+By contrast, `ㅓ` placed **directly below** `ㅇ` does not form `어`; a vertical vowel belongs **to the right**. A one-cell vertical offset on the right (e.g., `ㄱ＋ㅓ＝거`) is allowed when there is no collision or competing syllable.
+
 ## Privacy and security
 
 The game runs from **one HTML file**, without external JavaScript libraries, advertisements or analytics. Only the high score is stored locally in the browser's `localStorage`.
