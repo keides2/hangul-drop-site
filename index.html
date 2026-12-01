@@ -2,7 +2,7 @@
 <html lang="ja">
 <head>
   <meta charset="UTF-8" />
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; object-src 'none'; form-action 'none'; script-src 'sha256-tL7b4Kc5VkUF67Z/INxFt6v8Ud8QXrqn6043ld8oc/Q='; script-src-attr 'none'; style-src 'sha256-pTMtA9b9GxHeODbplCsjV/vP4ZMT1tUFrZf80mS9K6Q='; style-src-attr 'none'; connect-src 'none'; img-src 'none'; font-src 'none'; media-src 'none'; frame-src 'none'; worker-src 'none'; manifest-src 'none'" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; object-src 'none'; form-action 'none'; script-src 'sha256-jEEU62caCFzHPkvHTaK+09T0kRvBj0/SdbPhotH7NeQ='; script-src-attr 'none'; style-src 'sha256-pTMtA9b9GxHeODbplCsjV/vP4ZMT1tUFrZf80mS9K6Q='; style-src-attr 'none'; connect-src 'none'; img-src 'none'; font-src 'none'; media-src 'none'; frame-src 'none'; worker-src 'none'; manifest-src 'none'" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1" />
   <meta name="theme-color" content="#0a1222" />
   <meta name="description" content="ハングルの子音と母音を積み上げる、スマホで遊べる落ち物パズル。" />
@@ -338,12 +338,16 @@
     for(const pair of pairs){
       for(const f of groups){
         if(pair.ids.includes(f.id)||f.rot!==0||!SIMPLE_FINALS.has(f.j))continue;
-        // In actual Hangul the final consonant (batchim) is BELOW the
-        // onset+vowel. The former 'above is also OK' gameplay shortcut
-        // incorrectly taught its position and is intentionally removed.
+        // The final consonant belongs BELOW the onset+vowel. Its upper
+        // bounding-box row may interlock one cell into an EMPTY notch of
+        // the vowel (e.g. ㅁ + ㅜ + ㅂ), just like vowel/consonant matching.
+        // Judge occupied cells, not just overlapping bounding rectangles.
+        const occupied=new Set([...pair.consonant.cells,...pair.vowel.cells]
+          .map(cell=>`${cell.x},${cell.y}`));
+        if(f.cells.some(cell=>occupied.has(`${cell.x},${cell.y}`)))continue;
         const gapBelow=f.y-pair.bottom;
         const centered=Math.abs(f.cx-pair.cx);
-        if(gapBelow<0||gapBelow>1||centered>1.5)continue;
+        if(gapBelow< -1||gapBelow>1||centered>1.5||f.cy<=pair.cy)continue;
         const ch=compose(pair.consonant.j,pair.vowel.j,f.j);
         if(!ch)continue;
         const penalty=gapBelow*2+centered;
