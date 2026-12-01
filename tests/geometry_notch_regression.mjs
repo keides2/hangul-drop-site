@@ -18,14 +18,18 @@ function fn(from,to){
 }
 const context={};
 vm.runInNewContext([
-  constant('ONSETS'),constant('VOWELS'),constant('FINALS'),
+  constant('ONSETS'),constant('VOWELS'),constant('FINALS'),constant('SIMPLE_FINALS'),
   constant('VERTICAL'),constant('HORIZONTAL'),
   fn('compose','pairKey'),fn('pairKey','makeSyllables'),
   fn('makeSyllables','makeBatchimCandidates'),
-  'globalThis.match = groups => makeSyllables(groups).map(p=>p.ch);'
+  fn('makeBatchimCandidates','matchSyllables'),
+  'globalThis.match = groups => makeSyllables(groups).map(p=>p.ch);',
+  'globalThis.triples = groups => makeBatchimCandidates(groups, makeSyllables(groups)).map(t=>t.ch);'
 ].join('\n'),context);
 const masks={
   'ㄷ':['111','100','111'],'ㄱ':['111','001','001'],
+  'ㅁ':['111','101','111'],'ㅂ':['101','111','111'],
+  'ㅇ':['111','101','111'],'ㅜ':['111','010'],
   'ㅏ':['010','011','010'],'ㅓ':['010','110','010'],
   'ㅗ':['010','111']
 };
@@ -46,11 +50,26 @@ const tests=[
   ['real collision',group(1,'ㄷ',5,10),group(2,'ㅏ',6,10),[]],
   ['gap >1 cell',group(1,'ㄷ',5,10),group(2,'ㅏ',10,10),[]],
   ['misaligned',group(1,'ㄷ',5,10),group(2,'ㅏ',8,14),[]],
-  ['rotated consonant',group(1,'ㄷ',5,10,1),group(2,'ㅏ',8,10),[]]
+  ['rotated consonant',group(1,'ㄷ',5,10,1),group(2,'ㅏ',8,10),[]],
+  ['Muse B: vertical ㅓ directly below ㅇ is invalid',group(1,'ㅇ',5,10),group(2,'ㅓ',5,13),[]],
+  ['Muse C isolated: vertically offset ㅓ to the right of ㄱ',group(1,'ㄱ',5,10),group(2,'ㅓ',8,11),['거']]
 ];
 for(const [name,c,v,want] of tests){
   const got=Array.from(context.match([c,v]));
   assert.deepEqual(got,want,name+': '+JSON.stringify(got));
   console.log('PASS',name);
 }
-console.log('PASS',tests.length,'Hangul positioning regression cases');
+const f=group(1,'ㅂ',5,16),v=group(2,'ㅜ',5,15),c=group(3,'ㅁ',5,12);
+const tripleTests=[
+  ['Muse A: preplaced ㅂ final with ㅜ tip in notch forms 뭅',[f,v,c],['뭅']],
+  ['Final must not be above the syllable',[group(1,'ㅂ',5,8),v,c],[]],
+  ['Final occupied cells must not overlap the vowel',[group(1,'ㅂ',5,15),v,c],[]],
+  ['Final cannot be too far below',[group(1,'ㅂ',5,19),v,c],[]],
+  ['Final cannot be too far to the side',[group(1,'ㅂ',10,16),v,c],[]],
+];
+for(const [name,groups,want] of tripleTests){
+  const got=Array.from(context.triples(groups));
+  assert.deepEqual(got,want,name+': '+JSON.stringify(got));
+  console.log('PASS',name);
+}
+console.log('PASS',tests.length,'two-jamo and',tripleTests.length,'batchim geometry cases');
