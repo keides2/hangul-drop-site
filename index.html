@@ -2,7 +2,7 @@
 <html lang="ja">
 <head>
   <meta charset="UTF-8" />
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; object-src 'none'; form-action 'none'; script-src 'sha256-aqbE27v8xI5+ic22Gqq9MFnmMW2g/pZG+Zg2wQCW78E='; script-src-attr 'none'; style-src 'sha256-pTMtA9b9GxHeODbplCsjV/vP4ZMT1tUFrZf80mS9K6Q='; style-src-attr 'none'; connect-src 'none'; img-src 'none'; font-src 'none'; media-src 'none'; frame-src 'none'; worker-src 'none'; manifest-src 'none'" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; object-src 'none'; form-action 'none'; script-src 'sha256-tL7b4Kc5VkUF67Z/INxFt6v8Ud8QXrqn6043ld8oc/Q='; script-src-attr 'none'; style-src 'sha256-pTMtA9b9GxHeODbplCsjV/vP4ZMT1tUFrZf80mS9K6Q='; style-src-attr 'none'; connect-src 'none'; img-src 'none'; font-src 'none'; media-src 'none'; frame-src 'none'; worker-src 'none'; manifest-src 'none'" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1" />
   <meta name="theme-color" content="#0a1222" />
   <meta name="description" content="ハングルの子音と母音を積み上げる、スマホで遊べる落ち物パズル。" />
@@ -372,14 +372,17 @@
   function announceSyllable(events,bonus){
     const first=events[0];
     el('word-title').textContent=first.ch;
-    el('word-gloss').textContent=first.kind==='batchim'
-      ?'パッチム付き3字母完成！':`2字母完成！ あと${HOLD_TURNS}手で消去`;
-    el('word-bonus').textContent=`SYLLABLE BONUS +${bonus.toLocaleString('ja-JP')}`;
+    const label=first.kind==='batchim'
+      ?(first.alreadyPaid?'パッチム追加':'パッチム付き3字母同時完成')
+      :`2字母完成！ あと${HOLD_TURNS}手で消去`;
+    el('word-gloss').textContent=`${label}${level>1?` · LV${level}`:''}${events.length>1?` · 他${events.length-1}文字成立`:''}`;
+    el('word-bonus').textContent=`${events.length>1?`${events.length}文字合計 BONUS`:'SYLLABLE BONUS'} +${bonus.toLocaleString('ja-JP')}`;
     const pop=el('word-pop');pop.classList.remove('show');void pop.offsetWidth;pop.classList.add('show');
     const madePairs=events.filter(e=>e.kind==='pair');
+    const bonusText=events.length>1?`合計 +${bonus.toLocaleString('ja-JP')}点`:`+${bonus.toLocaleString('ja-JP')}点`;
     el('word-hint').textContent=madePairs.length
-      ?`2字母成立：${madePairs.map(e=>e.ch).join('・')} · +${bonus.toLocaleString('ja-JP')}点 · パッチム待ち（あと${HOLD_TURNS}手）`
-      :`音節 ${syllableCount}文字 · ${events.map(s=>s.ch).join('・')} +${bonus.toLocaleString('ja-JP')}点`;
+      ?`2字母成立：${madePairs.map(e=>e.ch).join('・')} · ${bonusText} · パッチム待ち（あと${HOLD_TURNS}手）`
+      :`音節 ${syllableCount}文字 · ${events.map(s=>s.ch).join('・')} ${bonusText}`;
     clearTimeout(hintTimer);hintTimer=setTimeout(updateSyllableHint,3800);
     clearTimeout(popTimer);popTimer=setTimeout(()=>pop.classList.remove('show'),3400);
     for(let i=0;i<20;i++){
@@ -487,7 +490,7 @@
       triple.ids.forEach(id=>creditedJamoIds.add(id));
       pendingPairs.delete(triple.key);
       syllableBonus+=points;
-      events.push({...triple,bonus:points});
+      events.push({...triple,bonus:points,alreadyPaid});
     }
     for(const pair of incomplete){
       if(pendingPairs.has(pair.key)||pair.ids.some(id=>creditedJamoIds.has(id)))continue;
