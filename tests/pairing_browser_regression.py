@@ -37,9 +37,9 @@ hook = """
     }
   };
 """
-anchor = '  draw();drawPreview();\n})();'
+anchor = '  syncControls();draw();drawPreview();\n})();'
 assert src.count(anchor) == 1
-instrumented = src.replace(anchor, '  draw();drawPreview();' + hook + '})();')
+instrumented = src.replace(anchor, '  syncControls();draw();drawPreview();' + hook + '})();')
 script = re.search(r'<script>([\s\S]*?)</script>', instrumented).group(1)
 script_hash = base64.b64encode(hashlib.sha256(script.encode()).digest()).decode()
 instrumented, count = re.subn(
