@@ -24,10 +24,13 @@ hook = """
     snapshot(){
       return {state,score,lockCount,level,
         pending:[...pendingPairs.values()].map(p=>({...p})),
+        credited:[...creditedJamoIds],
+        active:active?{j:active.j,x:active.x,y:active.y}:null,
         ids:board.flat().filter(Boolean).map(c=>c.id),
         hint:el('word-hint').textContent};
     },
     setLevel(n){level=n;updateStats();},
+    removePiece(id){removePieces(new Set([id]));prunePending();draw();},
     demonstrateMultiBonus(){
       announceSyllable([{ch:'갈',kind:'batchim',alreadyPaid:false,bonus:300},
                         {ch:'가',kind:'pair',bonus:100}],400);
@@ -80,7 +83,7 @@ with sync_playwright() as pw:
             assert page.locator('#word-title').inner_text() == '덕'
             assert 'パッチム追加' in page.locator('#word-gloss').inner_text()
             assert 'BONUS +200' in page.locator('#word-bonus').inner_text()
-            page.wait_for_timeout(2400)
+            page.wait_for_timeout(1200)
             page.locator('#restart').click()
             page.evaluate("window.__pairTest.place('ㄷ',5,16)")
             page.evaluate("window.__pairTest.place('ㅓ',7,16)")
@@ -90,7 +93,7 @@ with sync_playwright() as pw:
             page.evaluate("window.__pairTest.place('ㄱ',12,19)")
             info = page.evaluate('window.__pairTest.snapshot()')
             assert info['state'] == 'clearing' and len(info['pending']) == 0, info
-            page.wait_for_timeout(2400)
+            page.wait_for_timeout(1200)
             info = page.evaluate('window.__pairTest.snapshot()')
             assert info['state'] in ('playing','settling'), info
             assert not set(info['ids']).intersection({1,2}), info
@@ -109,7 +112,7 @@ with sync_playwright() as pw:
             assert 'パッチム追加' in page.locator('#word-gloss').inner_text()
             assert 'LV2' in page.locator('#word-gloss').inner_text()
             assert '+400' in page.locator('#word-bonus').inner_text()
-            page.wait_for_timeout(2400)
+            page.wait_for_timeout(1200)
 
             # Multiple independent syllables in one scoring pass display
             # the aggregated bonus instead of attributing it to one word.
@@ -130,7 +133,7 @@ with sync_playwright() as pw:
             assert info['score'] == 300 and info['state'] == 'clearing', info
             assert page.locator('#word-title').inner_text() == '뭅'
             assert '3字母同時完成' in page.locator('#word-gloss').inner_text()
-            page.wait_for_timeout(2400)
+            page.wait_for_timeout(1200)
 
             # Muse case B: vertical ㅓ below ㅇ must NOT produce 어.
             page.locator('#restart').click()
@@ -147,6 +150,51 @@ with sync_playwright() as pw:
             info = page.evaluate('window.__pairTest.snapshot()')
             assert info['score'] == 100 and len(info['pending']) == 1, info
             assert page.locator('#word-title').inner_text() == '거'
+
+            # Item 1: difficulty select is disabled while playing, so arrow
+            # keys keep moving the piece instead of changing difficulty.
+            page.locator('#restart').click()
+            assert page.locator('#rule').is_disabled()
+            before = page.evaluate('window.__pairTest.snapshot().active')
+            page.keyboard.press('ArrowRight')
+            after = page.evaluate('window.__pairTest.snapshot().active')
+            assert after['x'] == before['x'] + 1, (before, after)
+            page.keyboard.press('p')
+            assert page.locator('#rule').is_enabled()
+            page.select_option('#rule', '11')
+            assert page.locator('#rule-number').inner_text() == '11 / 16'
+            page.select_option('#rule', '13')
+            page.keyboard.press('p')
+            assert page.locator('#rule').is_disabled()
+
+            # Item 7: a syllable completed on the bottom row has no room for
+            # a batchim, so it clears without the two-turn wait.
+            page.locator('#restart').click()
+            page.evaluate("window.__pairTest.place('ㄷ',5,20)")
+            page.evaluate("window.__pairTest.place('ㅓ',7,20)")
+            info = page.evaluate('window.__pairTest.snapshot()')
+            assert info['state'] == 'clearing' and len(info['pending']) == 0, info
+            assert info['score'] == 100, info
+            assert '置き場' in page.locator('#word-gloss').inner_text()
+            page.wait_for_timeout(1200)
+            info = page.evaluate('window.__pairTest.snapshot()')
+            assert info['state'] in ('playing','settling'), info
+            assert not set(info['ids']).intersection({1,2}), info
+
+            # Item 6: if one piece of a pending pair is removed (line clear),
+            # the survivor is un-credited and can form a new syllable.
+            page.locator('#restart').click()
+            page.evaluate("window.__pairTest.place('ㄷ',5,16)")
+            page.evaluate("window.__pairTest.place('ㅓ',7,16)")
+            info = page.evaluate('window.__pairTest.snapshot()')
+            assert info['score'] == 100 and len(info['pending']) == 1, info
+            page.evaluate('window.__pairTest.removePiece(2)')
+            info = page.evaluate('window.__pairTest.snapshot()')
+            assert len(info['pending']) == 0 and info['credited'] == [], info
+            page.evaluate("window.__pairTest.place('ㅏ',8,16)")
+            info = page.evaluate('window.__pairTest.snapshot()')
+            assert info['score'] == 200 and len(info['pending']) == 1, info
+            assert page.locator('#word-title').inner_text() == '다'
         assert errors == [], errors
         assert page.evaluate('window.securityViolations') == []
         print('PASS',width,height,'real game notch and waiting-period regression')

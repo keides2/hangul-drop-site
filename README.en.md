@@ -36,15 +36,15 @@ Place **ㅏ, ㅓ, or ㅣ to the right** of the consonant, and **ㅗ, ㅜ, or ㅡ
 | ㄷ + ㅜ + ㄱ | **둑** | duk |
 | ㅅ + ㅏ + ㄴ | **산** | san |
 
-A two-jamo syllable stays on the board for **two more block landings**. Add a batchim beneath it during that time for **another 200 points**. Otherwise, it is displayed for 2.3 seconds after those landings, then cleared.
+A two-jamo syllable stays on the board for **two more block landings**. Add a batchim beneath it during that time for **another 200 points**. Otherwise, it is displayed after those landings, then cleared. The board-clear wait is about 0.9 seconds (about 0.7 seconds for a three-jamo syllable); only the completed-syllable pop-up stays a little longer. A syllable completed on the bottom row, with no room for a batchim, clears without waiting.
 
 *Pronunciations are only approximate. The game uses simplified placement and collision rules.*
 
 ## How to play
 
 - Place an initial consonant and a vowel in the correct relative positions to form a syllable and earn **100 bonus points**. A vowel may nest one grid cell into an empty notch of a consonant if their occupied cells do not overlap. The falling and NEXT jamo are labeled as consonant or vowel.
-- A completed two-jamo syllable **glows yellow** and remains available for **two further block landings**, with the remaining turns shown on screen. Add a final consonant below it during that time to earn **another 200 points**. If not extended, the pair is shown for 2.3 seconds before clearing (**not automatically 2.3 seconds after first formation**).
-- Completed syllables remain visible for approximately **2.3 seconds** before clearing. When supported by the device, the browser can pronounce them in Korean.
+- A completed two-jamo syllable **glows yellow** and remains available for **two further block landings**, with the remaining turns shown on screen. Add a final consonant below it during that time to earn **another 200 points**. If not extended, the pair is shown before clearing (**it does not clear immediately after first formation**). A pair completed on the bottom row, with no room for a batchim, clears without waiting.
+- The completed-syllable pop-up remains briefly after clearing, and when supported by the device, the browser can pronounce it in Korean. Difficulty cannot be changed during play; change it while paused, before starting, or after game over.
 - Clear a horizontal row by filling at least **13 of 16 cells**. Pieces may fall again and trigger combinations.
 - Use **NEXT Skip** up to three times per game to replace the upcoming jamo.
 

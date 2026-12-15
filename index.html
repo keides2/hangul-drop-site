@@ -2,7 +2,7 @@
 <html lang="ja">
 <head>
   <meta charset="UTF-8" />
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; object-src 'none'; form-action 'none'; script-src 'sha256-jEEU62caCFzHPkvHTaK+09T0kRvBj0/SdbPhotH7NeQ='; script-src-attr 'none'; style-src 'sha256-pTMtA9b9GxHeODbplCsjV/vP4ZMT1tUFrZf80mS9K6Q='; style-src-attr 'none'; connect-src 'none'; img-src 'none'; font-src 'none'; media-src 'none'; frame-src 'none'; worker-src 'none'; manifest-src 'none'" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; object-src 'none'; form-action 'none'; script-src 'sha256-Kph1tHh98tXkPbabw7NBfGw5/8SidikU+5fxUGnC8S0='; script-src-attr 'none'; style-src 'sha256-pTMtA9b9GxHeODbplCsjV/vP4ZMT1tUFrZf80mS9K6Q='; style-src-attr 'none'; connect-src 'none'; img-src 'none'; font-src 'none'; media-src 'none'; frame-src 'none'; worker-src 'none'; manifest-src 'none'" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1" />
   <meta name="theme-color" content="#0a1222" />
   <meta name="description" content="ハングルの子音と母音を積み上げる、スマホで遊べる落ち物パズル。" />
@@ -193,17 +193,17 @@
   const empty=()=>Array.from({length:R},()=>Array(C).fill(null));
   let board=empty(),active=null,next=null,state='ready',score=0,best=0,lines=0,level=1,combo=0;
   let lastTime=0,fallAccumulator=0,clearTimer=null,gravityTimer=null,threshold=13,soundOn=false,audio=null,bag=[],toastTimer=null,popTimer=null;
-  let seq=0,lockedMeta=new Map(),clearRows=[],clearIds=new Set(),particles=[],syllableCount=0;
+  let seq=0,lockedMeta=new Map(),clearRows=[],clearIds=new Set(),particles=[],syllableCount=0,pendingPause=false;
   const SYLLABLE_POINTS=100, BATCHIM_BONUS=200;
   // Retain a completed onset+vowel for two additional landed pieces. This is
   // turn-based rather than a wall-clock countdown so the player can aim.
   const HOLD_TURNS=2;
   const SKIP_LIMIT=3;
   let skipsLeft=SKIP_LIMIT;
-  // Short visual clear delay; two-letter hold is counted in landed pieces.
-  // Keep a completed syllable visible before its entire glyph group clears.
+  // Board-clear delays only. The completed-syllable pop-up stays on screen
+  // longer (see announceSyllable), but the next piece must not wait for it.
   // Line-only clears stay snappy; the 2-lock batchim opportunity is unchanged.
-  const CLEAR_ANIMATION_MS=220, COMPLETE_SYLLABLE_VIEW_MS=2300, EXPIRED_PAIR_VIEW_MS=2300,
+  const CLEAR_ANIMATION_MS=220, COMPLETE_SYLLABLE_VIEW_MS=700, EXPIRED_PAIR_VIEW_MS=900,
     GRAVITY_STEP_MS=32, GRAVITY_START_MS=45;
   let lockCount=0;
   const pendingPairs=new Map(), creditedJamoIds=new Set();
@@ -224,9 +224,16 @@
     if(!bag.length){bag=shapes.map((_,i)=>i);for(let i=bag.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[bag[i],bag[j]]=[bag[j],bag[i]];}}
     return shapes[bag.pop()];
   }
+  function syncControls(){
+    // Difficulty can only change while no piece is falling. Otherwise the
+    // select keeps keyboard focus and arrow keys change the difficulty
+    // instead of moving the piece.
+    el('rule').disabled=['playing','clearing','settling'].includes(state);
+    updateSkipButton();
+  }
   function updateSkipButton(){
     el('skip-count').textContent=`残り${skipsLeft}回`;
-    el('skip-next').disabled=skipsLeft===0;
+    el('skip-next').disabled=skipsLeft===0||state!=='playing';
     el('skip-next').setAttribute('aria-label',`次の字母候補をスキップする（残り${skipsLeft}回）`);
   }
   function skipNext(){
@@ -245,16 +252,25 @@
   }
   function piece(shape){return {x:Math.floor((C-shape.w)/2),y:0,cells:shape.cells.map(c=>({...c})),w:shape.w,h:shape.h,baseW:shape.w,baseH:shape.h,rot:0,color:shape.c,j:shape.j};}
   function valid(p,ox=0,oy=0,cells=p.cells){return cells.every(({x,y})=>{const bx=p.x+x+ox,by=p.y+y+oy;return bx>=0&&bx<C&&by<R&&(by<0||board[by][bx]===null);});}
-  function spawn(){active=piece(next||pick());next=pick();drawPreview();el('piece-kind').textContent=`落下中：${active.j}（${jamoType(active.j)}）`;if(!valid(active)){state='over';showVeil('ゲームオーバー',`スコア ${score.toLocaleString('ja-JP')} 点\nもう一度チャレンジ！`,'もう一度');play('over');}}
+  function spawn(){active=piece(next||pick());next=pick();drawPreview();el('piece-kind').textContent=`落下中：${active.j}（${jamoType(active.j)}）`;if(!valid(active)){state='over';pendingPause=false;syncControls();showVeil('ゲームオーバー',`スコア ${score.toLocaleString('ja-JP')} 点\nもう一度チャレンジ！`,'もう一度');play('over');}}
   function reset(){
-    clearTimeout(clearTimer);clearTimeout(gravityTimer);gravityTimer=null;clearTimeout(popTimer);clearTimeout(hintTimer);if(synth)try{synth.cancel();}catch(_){};clearRows=[];clearIds.clear();board=empty();lockedMeta.clear();seq=0;particles=[];syllableCount=0;lockCount=0;pendingPairs.clear();creditedJamoIds.clear();active=null;next=pick();score=0;lines=0;level=1;combo=0;fallAccumulator=0;lastTime=0;state='playing';
-    skipsLeft=SKIP_LIMIT;updateSkipButton();
+    clearTimeout(clearTimer);clearTimeout(gravityTimer);gravityTimer=null;clearTimeout(popTimer);clearTimeout(hintTimer);if(synth)try{synth.cancel();}catch(_){};clearRows=[];clearIds.clear();board=empty();lockedMeta.clear();seq=0;particles=[];syllableCount=0;lockCount=0;pendingPairs.clear();creditedJamoIds.clear();active=null;next=pick();score=0;lines=0;level=1;combo=0;fallAccumulator=0;lastTime=0;state='playing';pendingPause=false;
+    skipsLeft=SKIP_LIMIT;syncControls();
     el('word-pop').classList.remove('show');el('word-hint').textContent='母音は子音の右または下。パッチムは完成文字の下へ！';
     updateStats();spawn();hideVeil();draw();
   }
   function showVeil(title,note,button){el('veil-title').textContent=title;el('veil-note').textContent=note;el('veil-button').textContent=button;el('veil').classList.remove('hidden');}
   function hideVeil(){el('veil').classList.add('hidden');}
-  function togglePause(){if(state==='playing'){state='paused';showVeil('一時停止','再開すると続きから遊べます。','再開');}else if(state==='paused'){state='playing';fallAccumulator=0;lastTime=0;hideVeil();}draw();}
+  function togglePause(){
+    if(state==='playing'){state='paused';showVeil('一時停止','再開すると続きから遊べます。','再開');}
+    else if(state==='paused'){state='playing';fallAccumulator=0;lastTime=0;hideVeil();}
+    else if(state==='clearing'||state==='settling'){
+      // Timers keep running; pause as soon as the next piece spawns.
+      pendingPause=!pendingPause;
+      showToast(pendingPause?'消去後に一時停止します':'一時停止を取り消しました');
+    }
+    syncControls();draw();
+  }
   function updateStats(){
     el('score').textContent=score.toLocaleString('ja-JP');el('lines').textContent=lines;el('level').textContent=level;
     if(score>best){best=score;el('best').textContent=best.toLocaleString('ja-JP');try{localStorage.setItem('jamo-drop-syllableclear-best',String(best));}catch(_){}}
@@ -273,7 +289,7 @@
   function hardDrop(){if(state!=='playing'||!active)return;let steps=0;while(valid(active,0,1)){active.y++;steps++;}score+=steps*2;play('drop');lock();}
   function placeActive(){
     const id=++seq;
-    if(active.cells.some(({x,y})=>active.y+y<0)){state='over';showVeil('ゲームオーバー',`スコア ${score.toLocaleString('ja-JP')} 点`,'もう一度');return false;}
+    if(active.cells.some(({x,y})=>active.y+y<0)){state='over';pendingPause=false;syncControls();showVeil('ゲームオーバー',`スコア ${score.toLocaleString('ja-JP')} 点`,'もう一度');return false;}
     lockedMeta.set(id,{j:active.j,color:active.color,rot:active.rot,baseW:active.baseW,baseH:active.baseH,cells:active.cells.map(c=>({...c}))});
     for(const {x,y} of active.cells)board[active.y+y][active.x+x]={id,j:active.j,color:active.color};
     active=null;return true;
@@ -378,14 +394,16 @@
     el('word-title').textContent=first.ch;
     const label=first.kind==='batchim'
       ?(first.alreadyPaid?'パッチム追加':'パッチム付き3字母同時完成')
+      :first.noBatchimRoom?'2字母完成！ パッチムの置き場なし'
       :`2字母完成！ あと${HOLD_TURNS}手で消去`;
     el('word-gloss').textContent=`${label}${level>1?` · LV${level}`:''}${events.length>1?` · 他${events.length-1}文字成立`:''}`;
     el('word-bonus').textContent=`${events.length>1?`${events.length}文字合計 BONUS`:'SYLLABLE BONUS'} +${bonus.toLocaleString('ja-JP')}`;
     const pop=el('word-pop');pop.classList.remove('show');void pop.offsetWidth;pop.classList.add('show');
     const madePairs=events.filter(e=>e.kind==='pair');
     const bonusText=events.length>1?`合計 +${bonus.toLocaleString('ja-JP')}点`:`+${bonus.toLocaleString('ja-JP')}点`;
+    const waitingPairs=madePairs.filter(e=>!e.noBatchimRoom);
     el('word-hint').textContent=madePairs.length
-      ?`2字母成立：${madePairs.map(e=>e.ch).join('・')} · ${bonusText} · パッチム待ち（あと${HOLD_TURNS}手）`
+      ?`2字母成立：${madePairs.map(e=>e.ch).join('・')} · ${bonusText} · ${waitingPairs.length?`パッチム待ち（あと${HOLD_TURNS}手）`:'下に置き場がないため消去'}`
       :`音節 ${syllableCount}文字 · ${events.map(s=>s.ch).join('・')} ${bonusText}`;
     clearTimeout(hintTimer);hintTimer=setTimeout(updateSyllableHint,3800);
     clearTimeout(popTimer);popTimer=setTimeout(()=>pop.classList.remove('show'),3400);
@@ -458,7 +476,7 @@
   // Show falling pieces moving one cell at a time. Continue checking after the
   // board settles: falling jamo can complete a three-jamo syllable or a full row.
   function settleAfterClear(){
-    state='settling';
+    state='settling';syncControls();
     function step(){
       if(state!=='settling')return; // The game may have been restarted.
       if(gravityStep()){
@@ -474,8 +492,22 @@
   }
   function prunePending(){
     const live=new Set(board.flat().filter(Boolean).map(c=>c.id));
-    for(const [key,p] of pendingPairs)if(p.ids.some(id=>!live.has(id)))pendingPairs.delete(key);
     for(const id of creditedJamoIds)if(!live.has(id))creditedJamoIds.delete(id);
+    if(!pendingPairs.size)return;
+    // A pending pair only survives while both pieces are alive AND still in
+    // syllable geometry. If a line clear removed one piece, or gravity moved
+    // the pair apart, dissolve it and un-credit the survivor so it can form
+    // a new syllable instead of being blocked for the rest of the game.
+    const candidates=new Map(makeSyllables(intactGroups().intact).map(p=>[p.key,p]));
+    for(const [key,p] of pendingPairs){
+      const candidate=candidates.get(key);
+      if(p.ids.some(id=>!live.has(id))||!candidate){
+        pendingPairs.delete(key);
+        p.ids.forEach(id=>creditedJamoIds.delete(id));
+      }else{
+        p.bottom=candidate.bottom;
+      }
+    }
   }
   function resolveMatches(){
     // After each piece locks, check 3-jamo characters first. Existing 2-jamo
@@ -496,20 +528,27 @@
       syllableBonus+=points;
       events.push({...triple,bonus:points,alreadyPaid});
     }
+    const expiredPairs=[];
     for(const pair of incomplete){
       if(pendingPairs.has(pair.key)||pair.ids.some(id=>creditedJamoIds.has(id)))continue;
-      pendingPairs.set(pair.key,{ids:pair.ids,ch:pair.ch,createdTurn:lockCount});
       pair.ids.forEach(id=>creditedJamoIds.add(id));
       const points=SYLLABLE_POINTS*level;
       syllableCount++;
       syllableBonus+=points;
-      events.push({...pair,kind:'pair',bonus:points});
+      if(pair.bottom>=R){
+        // No room below for a batchim: do not make the player wait two turns.
+        pair.ids.forEach(id=>clearIds.add(id));
+        expiredPairs.push({ids:pair.ids,ch:pair.ch});
+        events.push({...pair,kind:'pair',bonus:points,noBatchimRoom:true});
+      }else{
+        pendingPairs.set(pair.key,{ids:pair.ids,ch:pair.ch,createdTurn:lockCount,bottom:pair.bottom});
+        events.push({...pair,kind:'pair',bonus:points});
+      }
     }
     // A pending pair is cleared after two ADDITIONAL placements. During this
     // time, the user may add a final consonant to earn the extra batchim points.
-    const expiredPairs=[];
     for(const [key,p] of pendingPairs){
-      if(lockCount-p.createdTurn<HOLD_TURNS)continue;
+      if(lockCount-p.createdTurn<HOLD_TURNS&&(p.bottom??0)<R)continue;
       p.ids.forEach(id=>clearIds.add(id));
       expiredPairs.push(p);
       pendingPairs.delete(key);
@@ -534,14 +573,16 @@
     if(clearRows.length)play('line');
     updateStats();
     if(!clearIds.size&&!clearRows.length){
-      combo=0;state='playing';spawn();if(!events.length)updateSyllableHint();draw();
+      combo=0;state='playing';spawn();syncControls();
+      if(pendingPause&&state==='playing'){pendingPause=false;togglePause();}
+      if(!events.length)updateSyllableHint();draw();
       return;
     }
-    // Preserve complete syllables longer than a row-only clear. This changes
-    // presentation time only, not match geometry, score or HOLD_TURNS.
+    // Complete syllables get a slightly longer board-clear delay than a
+    // row-only clear; the pop-up itself stays up after the board moves on.
     const clearDelay=completed.length?COMPLETE_SYLLABLE_VIEW_MS
       :expiredPairs.length?EXPIRED_PAIR_VIEW_MS:CLEAR_ANIMATION_MS;
-    state='clearing';draw();
+    state='clearing';syncControls();el('piece-kind').textContent='消去中…';draw();
     clearTimer=setTimeout(()=>{
       if(state!=='clearing')return;
       const toRemove=new Set([...clearIds,...rowsTouchedPieces(clearRows)]);
@@ -662,7 +703,12 @@
   el('speech-test').addEventListener('click',()=>{speakWords(['나'],true);if(speechSupported)showToast('発音テスト：나');});
   el('skip-next').addEventListener('click',skipNext);
   updateSkipButton();
-  el('rule').addEventListener('change',e=>{threshold=Number(e.target.value);el('rule-number').textContent=`${threshold} / ${C}`;if(state==='playing'||state==='clearing')showToast('次のブロックから新ルールを適用');});
+  el('rule').addEventListener('change',e=>{
+    threshold=Number(e.target.value);
+    el('rule-number').textContent=`${threshold} / ${C}`;
+    e.target.blur();
+    if(state==='paused')showToast('再開後から新ルールを適用');
+  });
 
   const actions={left:()=>move(-1,0),right:()=>move(1,0),rotate,down:()=>{if(move(0,1)){score++;updateStats();}},drop:hardDrop};
   for(const [id,action] of Object.entries(actions)){
@@ -678,7 +724,7 @@
   window.addEventListener('keydown',e=>{
     if(e.target.tagName==='SELECT')return;
     const map={'ArrowLeft':'left','ArrowRight':'right','ArrowDown':'down','ArrowUp':'rotate',' ':'drop','x':'rotate','X':'rotate'};
-    if(e.key==='p'||e.key==='P'){e.preventDefault();if(state==='playing'||state==='paused')togglePause();return;}
+    if(e.key==='p'||e.key==='P'){e.preventDefault();if(['playing','paused','clearing','settling'].includes(state))togglePause();return;}
     if(e.key==='s'||e.key==='S'){e.preventDefault();skipNext();return;}
     if(map[e.key]){e.preventDefault();if(!e.repeat||['left','right','down'].includes(map[e.key]))actions[map[e.key]]();}
   });
@@ -698,8 +744,8 @@
     startTouch=null;
   });
   canvas.addEventListener('pointercancel',()=>{startTouch=null;});
-  document.addEventListener('visibilitychange',()=>{if(document.hidden&&state==='playing')togglePause();});
-  draw();drawPreview();
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden)return;if(state==='playing')togglePause();else if(state==='clearing'||state==='settling')pendingPause=true;});
+  syncControls();draw();drawPreview();
 })();
 </script>
 </body>
