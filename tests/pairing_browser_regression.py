@@ -30,6 +30,7 @@ hook = """
         hint:el('word-hint').textContent};
     },
     setLevel(n){level=n;updateStats();},
+    setScore(n){score=n;updateStats();},
     removePiece(id){removePieces(new Set([id]));prunePending();draw();},
     demonstrateMultiBonus(){
       announceSyllable([{ch:'갈',kind:'batchim',alreadyPaid:false,bonus:300},
@@ -195,6 +196,17 @@ with sync_playwright() as pw:
             info = page.evaluate('window.__pairTest.snapshot()')
             assert info['score'] == 200 and len(info['pending']) == 1, info
             assert page.locator('#word-title').inner_text() == '다'
+
+            # Seven-figure scores shrink instead of overlapping LINES.
+            page.evaluate('window.__pairTest.setScore(1081916)')
+            assert 'long' in (page.locator('#score').get_attribute('class') or '')
+            assert 'long' in (page.locator('#best').get_attribute('class') or '')
+            boxes = page.evaluate('''() => ['score','best','lines'].map(id => {
+              const r = document.getElementById(id).getBoundingClientRect();
+              return {id, left:r.left, right:r.right};
+            })''')
+            assert boxes[0]['right'] <= boxes[1]['left'] + 1, boxes
+            assert boxes[1]['right'] <= boxes[2]['left'] + 1, boxes
         assert errors == [], errors
         assert page.evaluate('window.securityViolations') == []
         print('PASS',width,height,'real game notch and waiting-period regression')

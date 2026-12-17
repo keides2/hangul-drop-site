@@ -2,7 +2,7 @@
 <html lang="ja">
 <head>
   <meta charset="UTF-8" />
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; object-src 'none'; form-action 'none'; script-src 'sha256-Kph1tHh98tXkPbabw7NBfGw5/8SidikU+5fxUGnC8S0='; script-src-attr 'none'; style-src 'sha256-pTMtA9b9GxHeODbplCsjV/vP4ZMT1tUFrZf80mS9K6Q='; style-src-attr 'none'; connect-src 'none'; img-src 'none'; font-src 'none'; media-src 'none'; frame-src 'none'; worker-src 'none'; manifest-src 'none'" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; object-src 'none'; form-action 'none'; script-src 'sha256-bBY6jpw4l4x3ewmwLkGHAdG86wdkj5pB02kxQXYpI8w='; script-src-attr 'none'; style-src 'sha256-yHweSYxYdYNUCrvJUXKLwRiGXESjaZvRoNqHm2dJ4ts='; style-src-attr 'none'; connect-src 'none'; img-src 'none'; font-src 'none'; media-src 'none'; frame-src 'none'; worker-src 'none'; manifest-src 'none'" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1" />
   <meta name="theme-color" content="#0a1222" />
   <meta name="description" content="ハングルの子音と母音を積み上げる、スマホで遊べる落ち物パズル。" />
@@ -29,6 +29,8 @@
     .stat{border:1px solid var(--line);border-radius:12px;background:#101b2dbd;padding:9px 10px;min-width:0}
     .stat-label{font-size:10px;color:var(--muted);margin-bottom:2px;font-weight:700;letter-spacing:.08em}
     .stat-value{font-size:clamp(16px,4.5vw,24px);font-weight:850;font-variant-numeric:tabular-nums;white-space:nowrap}
+    .stat-value.long{font-size:clamp(13px,3.6vw,19px);letter-spacing:-.02em}
+    .stat-value.xlong{font-size:clamp(11px,3vw,16px);letter-spacing:-.02em}
     .stat:first-child .stat-value{color:var(--cyan)}
     .game-area{display:grid;grid-template-columns:minmax(0,1fr) 127px;gap:11px;align-items:start;max-width:550px;margin:auto}
     .board-wrap{position:relative;width:100%;margin:0 auto;border:2px solid #3a5874;border-radius:13px;overflow:hidden;background:#091426;box-shadow:0 0 0 3px #0c1725,0 15px 45px #01050d90}
@@ -218,7 +220,7 @@
   const HORIZONTAL=new Set(['ㅗ','ㅜ','ㅡ']);
   const jamoType=j=>VOWELS.includes(j)?'母音':ONSETS.includes(j)?'子音':'字母';
   try{best=Number(localStorage.getItem('jamo-drop-syllableclear-best'))||0;}catch(_){ }
-  el('best').textContent=best.toLocaleString('ja-JP');
+  fitStat('best',best);
 
   function pick(){
     if(!bag.length){bag=shapes.map((_,i)=>i);for(let i=bag.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[bag[i],bag[j]]=[bag[j],bag[i]];}}
@@ -271,9 +273,17 @@
     }
     syncControls();draw();
   }
+  function fitStat(id,value){
+    const node=el(id),text=value.toLocaleString('ja-JP');
+    node.textContent=text;
+    // Seven-figure scores must shrink instead of overflowing into LINES.
+    node.classList.toggle('long',text.length>=9&&text.length<11);
+    node.classList.toggle('xlong',text.length>=11);
+  }
   function updateStats(){
-    el('score').textContent=score.toLocaleString('ja-JP');el('lines').textContent=lines;el('level').textContent=level;
-    if(score>best){best=score;el('best').textContent=best.toLocaleString('ja-JP');try{localStorage.setItem('jamo-drop-syllableclear-best',String(best));}catch(_){}}
+    fitStat('score',score);el('lines').textContent=lines;el('level').textContent=level;
+    if(score>best){best=score;try{localStorage.setItem('jamo-drop-syllableclear-best',String(best));}catch(_){}}
+    fitStat('best',best);
   }
   function move(dx,dy){if(state!=='playing'||!active)return false;if(valid(active,dx,dy)){active.x+=dx;active.y+=dy;draw();return true;}if(dy>0&&dx===0)lock();return false;}
   function rotate(){
